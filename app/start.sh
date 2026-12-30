@@ -8,7 +8,7 @@ if ! up; then
   { command -v ffmpeg >/dev/null || { sudo apt-get update && sudo apt-get install -y ffmpeg python3-venv; }; } && ./setup.sh ||
     { echo "Setup did not finish. Please send a screenshot of the lines above."; exit 1; }
   NO_OPEN=1 nohup setsid node app/server.mjs > "$log" 2>&1 < /dev/null &
-  for _ in $(seq 30); do up && break; sleep 1; done
+  for _ in $(seq 30); do sleep 1; up && break; kill -0 $! 2>/dev/null || break; done
 fi
 if ! up; then echo "The app did not start:"; cat "$log"; exit 1; fi
 link="http://127.0.0.1:$port"
