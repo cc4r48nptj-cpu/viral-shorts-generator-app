@@ -8,9 +8,18 @@ Drop in a long video, set the length, and get vertical shorts with animated subt
 - **Cuts dead air**, with camera moves, flashes and sound effects in time with the speech. Choose calm, punchy or wild.
 - **Word-by-word subtitles** in six styles (gold, pop, box, neon, karaoke, clean), plus an editable hook title and optional original music.
 
-It runs on your computer. Your video is never uploaded.
+## Use it on the web
 
-## Start
+[Open in GitHub Codespaces](https://codespaces.new/cc4r48nptj-cpu/viral-shorts-generator-app). Sign in to GitHub, press **Create codespace**, and wait for setup the first time. The app then opens in a new tab. If it does not, open the **Ports** tab and click the address next to *Gold Shorts app*.
+
+- Next time, open it from [github.com/codespaces](https://github.com/codespaces) instead of creating a new one.
+- Codespaces has a free monthly allowance, then costs money. Stop the codespace when you finish. See [GitHub's billing page](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
+- Leave the port set to *Private*, so only you can open the app.
+- Your videos are stored in your codespace, so download the shorts you want to keep.
+
+## Use it on your computer
+
+Here your video never leaves your computer.
 
 You need [Node 20+](https://nodejs.org), [Python 3.12+](https://python.org) and [ffmpeg](https://ffmpeg.org/download.html), on macOS, Linux or Windows with WSL. Setup downloads about 2 GB, once.
 

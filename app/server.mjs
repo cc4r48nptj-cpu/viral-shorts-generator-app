@@ -1,6 +1,6 @@
 // The app: a small web page on your own computer.
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { basename, extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -9,6 +9,9 @@ import { ROOT, sendFile, serve } from '../src/web.mjs';
 
 const JOBS = join(ROOT, '.cache/jobs'), VIDEO = ['.mp4', '.mov', '.mkv', '.webm', '.m4v', '.avi', '.mpg', '.mpeg', '.ts'];
 const port = +(process.env.PORT ?? 4600), jobs = new Map();
+// In GitHub Codespaces the app is reached through this one private address.
+const { CODESPACE_NAME, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: DOMAIN } = process.env;
+const remote = CODESPACE_NAME && DOMAIN ? `${CODESPACE_NAME}-${port}.${DOMAIN}` : null;
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const reply = (res, data) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); return true; };
 
@@ -35,9 +38,9 @@ const view = (j) => ({
 
 async function api(req, res, path) {
   // Only this page may talk to the app: refuse other websites and other hosts.
-  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) fail(403, 'Forbidden');
-  const { origin } = req.headers;
-  if (req.method !== 'GET' && origin !== `http://${req.headers.host}`) fail(403, 'Forbidden');
+  const { origin, host = '' } = req.headers;
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) && !(remote && host === remote)) fail(403, 'Forbidden');
+  if (req.method !== 'GET' && origin !== `http://${host}` && !(remote && origin === `https://${remote}`)) fail(403, 'Forbidden');
   if (path === '/') { sendFile(req, res, join(ROOT, 'app/index.html')); return true; }
   if (!path.startsWith('/api/')) return path.startsWith('/player/') ? false : fail(404, 'Not found');
   const [, , what, id, n] = path.split('/');
@@ -45,12 +48,17 @@ async function api(req, res, path) {
   if (what === 'upload' && req.method === 'POST') {
     const name = basename(decodeURIComponent(req.headers['x-name'] ?? 'video.mp4')), ext = extname(name).toLowerCase();
     if (!VIDEO.includes(ext)) fail(400, `Please choose a video file (${VIDEO.map((v) => v.slice(1)).join(', ')}).`);
-    const fresh = randomBytes(8).toString('hex'), dir = join(JOBS, fresh), file = join(dir, `source${ext}`);
-    mkdirSync(dir, { recursive: true });
-    try { await pipeline(req, createWriteStream(file + '.part')); } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e; }
-    renameSync(file + '.part', file);
+    // The page sends big videos in parts, so a dropped connection only repeats one part.
+    const offset = +req.headers['x-offset'], size = +req.headers['x-size'], upload = id ?? randomBytes(8).toString('hex');
+    if (!/^[a-f0-9]{16}$/.test(upload) || !(offset >= 0) || !(size > 0)) fail(400, 'Bad request');
+    const dir = join(JOBS, upload), file = join(dir, `source${ext}`), part = `${file}.part`;
+    if (!id) mkdirSync(dir, { recursive: true });
+    if (id && (!existsSync(part) || statSync(part).size < offset)) fail(409, 'The upload was interrupted. Please add the video again.');
+    await pipeline(req, createWriteStream(part, { flags: id ? 'r+' : 'w', start: offset }));
+    if (statSync(part).size < size) return reply(res, { id: upload });
+    renameSync(part, file);
     writeFileSync(join(dir, 'video.json'), JSON.stringify({ name, source: file }));
-    return reply(res, view(find(fresh)));
+    return reply(res, { ...view(find(upload)), ready: true });
   }
   if (what === 'make' && req.method === 'POST') {
     const job = find(id), ask = await body(req), options = check({ ...ask, length: +ask.length, count: +ask.count });
@@ -85,7 +93,7 @@ async function api(req, res, path) {
 
 try {
   const { base } = await serve(port, api);
-  console.log(`\n  Gold Shorts is running at ${base}\n  Ctrl+C to stop\n`);
+  console.log(`\n  Gold Shorts is running at ${remote ? `https://${remote}` : base}\n  Ctrl+C to stop\n`);
   if (!process.env.NO_OPEN) {
     const opener = { darwin: 'open', win32: 'explorer' }[process.platform] ?? 'xdg-open';
     spawn(opener, [base], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();

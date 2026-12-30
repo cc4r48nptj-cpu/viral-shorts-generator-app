@@ -134,20 +134,34 @@ const show = (id, text) => { $(id).hidden = !text; $(id).textContent = text ?? '
 function progress(stage, p) { $('status').hidden = !stage; $('stage').textContent = stage ? `${stage}, ${Math.round(p * 100)}%` : ''; $('fill').style.width = `${p * 100}%`; }
 const ready = () => { $('go').disabled = !video || uploading || working; $('file').disabled = working || uploading; };
 
-function upload(file) {
+const PART = 8e6, LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), PLACE = LOCAL ? 'It stays on your computer.' : 'It goes to your own private Codespace.';
+$('hint').textContent = `or click to choose a file. ${PLACE}`;
+function sendPart(file, id, offset) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', id ? `/api/upload/${id}` : '/api/upload'); x.responseType = 'json';
+    for (const [k, v] of Object.entries({ 'X-Name': encodeURIComponent(file.name), 'X-Offset': offset, 'X-Size': file.size })) x.setRequestHeader(k, v);
+    x.upload.onprogress = (e) => progress('Adding the video', Math.min(1, (offset + e.loaded) / file.size));
+    x.onloadend = () => (x.status === 200 && x.response ? ok(x.response) : no(Object.assign(new Error(x.response?.error ?? 'The video could not be added. Is the app still running?'), { final: x.status >= 400 && x.status < 500 })));
+    x.send(file.slice(offset, offset + PART));
+  });
+}
+async function upload(file) {
   if (!file || uploading || working) return;
   video = null; uploading = true; ready(); show('error'); show('note'); $('clips').replaceChildren(); drawn = '';
   $('name').textContent = file.name; $('hint').textContent = `${(file.size / 1e6).toFixed(0)} MB`;
-  const x = new XMLHttpRequest();
-  x.open('POST', '/api/upload'); x.setRequestHeader('X-Name', encodeURIComponent(file.name)); x.responseType = 'json';
-  x.upload.onprogress = (e) => progress('Adding the video', e.loaded / e.total);
-  x.onloadend = () => {
-    uploading = false; progress();
-    if (x.status === 200) { video = x.response.id; $('hint').textContent += '. Ready.'; }
-    else { show('error', x.response?.error ?? 'The video could not be added. Is the app still running?'); $('name').textContent = 'Drop your long video here'; $('hint').textContent = 'or click to choose a file. It stays on your computer.'; }
-    ready();
-  };
-  x.send(file);
+  try {
+    let id, done;
+    for (let offset = 0; !done?.ready; offset += PART) {
+      if (offset && offset >= file.size) throw new Error('The upload did not finish. Please add the video again.');
+      for (let tries = 0; ; tries++) {
+        try { done = await sendPart(file, id, offset); break; } catch (e) { if (e.final || tries === 3) throw e; await new Promise((r) => setTimeout(r, 1500 * (tries + 1))); }
+      }
+      id = done.id;
+    }
+    video = id; $('hint').textContent += '. Ready.';
+  } catch (e) { show('error', e.message); $('name').textContent = 'Drop your long video here'; $('hint').textContent = `or click to choose a file. ${PLACE}`; }
+  uploading = false; progress(); ready();
 }
 $('file').onchange = (e) => { upload(e.target.files[0]); e.target.value = ''; };
 for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, (e) => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); if (t === 'drop') upload(e.dataTransfer.files[0]); });

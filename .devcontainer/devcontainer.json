@@ -1,0 +1,10 @@
+{
+  "name": "Gold Shorts",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "22" } },
+  "hostRequirements": { "cpus": 4 },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg python3-venv && ./setup.sh && npx playwright install-deps chromium",
+  "postAttachCommand": "curl -s -o /dev/null localhost:4600 && echo The app is already running. Open the Ports tab. || NO_OPEN=1 npm start",
+  "forwardPorts": [4600],
+  "portsAttributes": { "4600": { "label": "Gold Shorts app", "onAutoForward": "openBrowser" } }
+}
