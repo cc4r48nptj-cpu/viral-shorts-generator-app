@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PYTHON, ROOT, launch, serve } from './web.mjs';
 
-export const STYLES = ['gold', 'pop', 'box', 'clean'], MUSIC = ['none', 'dark', 'epic', 'bright'];
+const COLORS = { gold: '#ffb52e', pop: '#3dff7c', box: '#7a3cff', neon: '#26e6ff', karaoke: '#ff4f8b', clean: '#ffffff' };
+export const STYLES = Object.keys(COLORS), MOTION = ['calm', 'punchy', 'wild'], MUSIC = ['none', 'dark', 'epic', 'bright'];
 
 function python(args, onMessage) {
   if (!existsSync(PYTHON)) throw new Error('Not set up yet. Run: ./setup.sh');
@@ -24,13 +25,14 @@ function python(args, onMessage) {
   });
 }
 
-export function check({ length, count, style = 'gold', music = 'none' }) {
+export function check({ length, count, style = 'gold', music = 'none', motion = 'punchy' }) {
   const bad = (m) => { throw Object.assign(new Error(m), { status: 400 }); };
   if (!(length >= 10 && length <= 180)) bad('Length must be between 10 and 180 seconds.');
   if (!(Number.isInteger(count) && count >= 1 && count <= 20)) bad('Number of shorts must be between 1 and 20.');
   if (!STYLES.includes(style)) bad(`Style must be one of ${STYLES.join(', ')}.`);
   if (!MUSIC.includes(music)) bad(`Music must be one of ${MUSIC.join(', ')}.`);
-  return { length, count, style, music };
+  if (!MOTION.includes(motion)) bad(`Motion must be one of ${MOTION.join(', ')}.`);
+  return { length, count, style, music, motion };
 }
 
 /** Draw the title and captions as transparent PNGs, several pages at once. */
@@ -55,20 +57,20 @@ async function drawOverlay(dir, job, seconds, onProgress) {
 }
 
 /** Render clip `n` from an analysed video. */
-export async function renderShort({ source, work, out, style = 'gold', music = 'none' }, n, title, onProgress) {
+export async function renderShort({ source, work, out, style = 'gold', music = 'none', motion = 'punchy' }, n, title, onProgress) {
   mkdirSync(out, { recursive: true });
   const plan = join(work, `plan-${n}.json`), layers = join(work, `layers-${n}`), file = join(out, `short-${n + 1}.mp4`);
   if (!existsSync(plan)) await python(['plan', source, work, n], () => {});
   onProgress(0.1);
   const { groups, length } = JSON.parse(readFileSync(plan));
   await drawOverlay(layers, { title, groups, style }, length, (p) => onProgress(0.1 + 0.35 * p));
-  await python(['render', source, work, n, layers, music, file], (m) => m.progress && onProgress(0.45 + 0.55 * m.progress));
+  await python(['render', source, work, n, layers, music, motion, COLORS[style], file], (m) => m.progress && onProgress(0.45 + 0.55 * m.progress));
   rmSync(layers, { recursive: true, force: true });
   return file;
 }
 
 export async function makeShorts(options, update = () => {}) {
-  const { source, work, out, smart } = options, { length, count, style, music } = check(options);
+  const { source, work, out, smart } = options, { length, count, style, music, motion } = check(options);
   mkdirSync(work, { recursive: true });
   for (let i = 0; i < 20; i++) rmSync(join(work, `plan-${i}.json`), { force: true });
   let clips = [], note;
@@ -83,7 +85,7 @@ export async function makeShorts(options, update = () => {}) {
   await Promise.all([1, 2].map(async () => {
     while (queue.length) {
       const [n, c] = queue.shift();
-      c.file = await renderShort({ source, work, out, style, music }, n, c.title, (p) => { c.progress = p; update({ clips, progress: average() }); });
+      c.file = await renderShort({ source, work, out, style, music, motion }, n, c.title, (p) => { c.progress = p; update({ clips, progress: average() }); });
       c.progress = 1;
       update({ clips, progress: average() });
     }

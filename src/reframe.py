@@ -124,29 +124,46 @@ def crop(img, cx, cy, cw, ch, w, h):
     return cv2.warpAffine(img, m, (w, h), flags=cv2.INTER_CUBIC if w > cw else cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
 
 
-def compose(img, shot, k, zoom):
+def rush(img, amount):
+    """Motion blur towards the centre, for fast zooms."""
+    if amount < 0.008:
+        return img
+    # Work small: the blur hides the difference and it stays quick.
+    small = cv2.resize(img, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
+    total = small.astype(np.float32)
+    for i in range(1, 5):
+        z = 1 + amount * i / 4
+        total += cv2.warpAffine(small, np.float32([[z, 0, W / 4 * (1 - z)], [0, z, H / 4 * (1 - z)]]), (W // 2, H // 2))
+    soft = cv2.resize((total / 5).astype(np.uint8), (W, H), interpolation=cv2.INTER_LINEAR)
+    k = min(1.0, amount / 0.05)
+    return cv2.addWeighted(soft, k, img, 1 - k, 0)
+
+
+def compose(img, shot, k, zoom, shift=(0, 0)):
     """One finished 1080x1920 picture. `k` is the frame number inside the shot."""
     ih, iw = img.shape[:2]
     if shot["mode"] == "fill":
         k = min(max(k, 0), len(shot["x"]) - 1)
         cw = min(iw, ih * 9 / 16) / zoom
         ch = cw * 16 / 9
-        return crop(img, shot["x"][k] * iw, shot["y"][k] * ih + 0.1 * ch, cw, ch, W, H)
+        s = cw / W
+        return crop(img, shot["x"][k] * iw + shift[0] * s, shot["y"][k] * ih + 0.1 * ch + shift[1] * s, cw, ch, W, H)
     if shot["mode"] == "split":
         out = np.empty((H, W, 3), np.uint8)
         for i, (x, y, fw, _) in enumerate(shot["faces"]):
             # Wide enough to breathe, narrow enough to leave the other person out.
             cw = min(ih * 9 / 8, iw * max(fw * 1.9, 2 * (shot["gap"] - fw * 0.75))) / zoom
             ch = cw * 8 / 9
-            out[i * H // 2:(i + 1) * H // 2] = crop(img, x * iw, y * ih + 0.08 * ch, cw, ch, W, H // 2)
-        out[H // 2 - 4:H // 2 + 4] = (46, 181, 255)
+            out[i * H // 2:(i + 1) * H // 2] = crop(img, x * iw + shift[0] * cw / W, y * ih + 0.08 * ch + shift[1] * cw / W, cw, ch, W, H // 2)
+        out[H // 2 - 3:H // 2 + 3] = 255
         return out
     # No face: show the whole picture over a blurred copy of itself.
     small = crop(img, iw / 2, ih / 2, ih * 9 / 16, ih, 135, 240)
     out = cv2.resize(cv2.GaussianBlur(small, (0, 0), 9), (W, H), interpolation=cv2.INTER_LINEAR)
     out = (out * 0.45).astype(np.uint8)
     h = min(H, int(round(W * ih / iw / 2)) * 2)
-    big = cv2.resize(img, (W, h), interpolation=cv2.INTER_CUBIC if iw < W else cv2.INTER_AREA)
+    z = 1 + (zoom - 1) * 0.35                # keep nearly all of a slide in view
+    big = crop(img, iw / 2 + shift[0] * iw / W, ih / 2 + shift[1] * iw / W, iw / z, ih / z, W, h)
     top = (H - h) // 2 - 90 if h < 1500 else (H - h) // 2
     out[top:top + h] = big
     return out

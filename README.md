@@ -5,8 +5,8 @@ Drop in a long video, set the length, and get vertical shorts with animated subt
 - **Exact length.** Choose 10 to 180 seconds. A 23 second short is 23.0 seconds long. Cuts land on sentence ends whenever possible, and speech speed shifts by up to 9% to fit.
 - **Finds the moments.** Every stretch is scored for its opening line, emotion, pace and whether it stands alone.
 - **Follows faces.** One person is tracked, two people get a split screen, and slides are shown whole over a blurred background.
-- **Cuts dead air** and punches in on new sentences.
-- **Word-by-word subtitles** in four styles, plus an editable hook title and optional original music.
+- **Cuts dead air**, with camera moves, flashes and sound effects in time with the speech. Choose calm, punchy or wild.
+- **Word-by-word subtitles** in six styles (gold, pop, box, neon, karaoke, clean), plus an editable hook title and optional original music.
 
 It runs on your computer. Your video is never uploaded.
 
@@ -22,7 +22,7 @@ npm start
 Your browser opens the app at http://127.0.0.1:4600. Without the app:
 
 ```bash
-node gold.mjs clip podcast.mp4 --length 45 --count 5 --style gold --music none
+node gold.mjs clip podcast.mp4 --length 45 --count 5 --style gold --motion punchy --music none
 ```
 
 ## Good to know

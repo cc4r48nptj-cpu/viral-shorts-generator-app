@@ -17,7 +17,7 @@ function blackhole(c, s) {
     // Tumbles from the foreground into the hole.
     const k = s.p ** 0.8, turn = k * 3.1;
     drawAstronaut(c, W / 2 + Math.cos(turn) * 330 * (1 - k), lerp(1090, H / 2, k * k) - Math.sin(turn) * 170 * (1 - k),
-      lerp(0.62, 0.05, k), -0.5 + s.t * 0.9);
+      lerp(0.62, 0.05, k), -0.5 + s.t * 0.9, astronaut(s.t));
   }
 }
 
@@ -102,7 +102,7 @@ function clocks(c, s) {
   face(1060, mine, s.params.b ?? 'B', col, lerp(1, 0.6, ramp(s.t, freeze, s.dur)));
   // The traveller reddens, dims and stops moving.
   const img = canvas(480, 760), k = img.getContext('2d');
-  k.drawImage(astronaut(), 0, 0);
+  k.drawImage(astronaut(mine), 0, 0);
   k.globalCompositeOperation = 'source-atop';
   k.fillStyle = `rgba(255,20,0,${0.72 * smooth(ramp(s.t, red - 0.5, red + 0.5))})`; k.fillRect(0, 0, 480, 760);
   c.save(); c.globalAlpha = lerp(1, 0.35, ramp(s.t, red, s.dur));
@@ -125,7 +125,7 @@ function tunnel(c, s) {
       c.beginPath(); c.moveTo(-24, -38); c.lineTo(20, 0); c.lineTo(-24, 38); c.stroke(); c.restore();
     }
   }
-  if (s.params.astronaut) drawAstronaut(c, W / 2 + Math.sin(s.t * 1.3) * 60 * (1 - s.p), cy + 40 * (1 - s.p), lerp(0.85, 0.16, smooth(s.p)), s.t * 0.75);
+  if (s.params.astronaut) drawAstronaut(c, W / 2 + Math.sin(s.t * 1.3) * 60 * (1 - s.p), cy + 40 * (1 - s.p), lerp(0.85, 0.16, smooth(s.p)), s.t * 0.75, astronaut(s.t));
 }
 
 function counter(c, s) {
@@ -154,7 +154,7 @@ function stretch(c, s) {
   const go = s.cue('stretch', s.dur * 0.35), gone = s.cue('dissolve', s.dur * 0.7);
   s.gl('tunnel', [s.t * 2.2, 0.5, 0, -1.02], [0.75, 0.14]);
   speedLines(c, s.t, W / 2, 1980, s.pal.hot, 50, 1.6);
-  const img = astronaut(), pull = smooth(ramp(s.t, 0.6, go)) * 0.22 + smooth(ramp(s.t, go, gone + 0.5)) * 1.15;
+  const img = astronaut(s.t), pull = smooth(ramp(s.t, 0.6, go)) * 0.22 + smooth(ramp(s.t, go, gone + 0.5)) * 1.15;
   const melt = smooth(ramp(s.t, gone - 0.1, gone + 1.5)), shake = 5 * pull;
   // Slice the sprite and spread the slices: feet travel furthest and get thinnest.
   const top = lerp(520, 330, ramp(pull, 0, 1.37)), row = (v) => top + 610 * v + 1050 * pull * v ** 2.1, N = 150;

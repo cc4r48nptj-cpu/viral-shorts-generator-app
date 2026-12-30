@@ -37,11 +37,15 @@ export function label(c, text, x, y, size, { color = '#fff', max = 960, glow = 0
 }
 
 let sprite;
-/** The astronaut, drawn once into a 480x760 sprite. */
-export function astronaut() {
-  if (sprite) return sprite;
-  sprite = canvas(480, 760);
-  const c = sprite.getContext('2d');
+/** The astronaut in a 480x760 sprite, floating: limbs drift with time t. */
+export function astronaut(t = 0) {
+  sprite ??= canvas(480, 760);
+  const c = sprite.getContext('2d'), sway = (speed, by, phase = 0) => Math.sin(t * speed + phase) * by;
+  c.clearRect(0, 0, 480, 760);
+  const wave = sway(5.2, 26), armL = [92 + sway(1.7, 6), 372 + sway(1.9, 10)], handL = [58 + wave, 262 + Math.abs(wave) * 0.3];
+  const armR = [392 + sway(1.5, 8, 1), 390 + sway(1.8, 12, 2)], handR = [418 + sway(1.6, 14, 0.5), 480 + sway(2.1, 20, 1.4)];
+  const kneeL = [186 + sway(2.3, 12), 590 + sway(2.3, 6, 1)], footL = [190 + sway(2.3, 26, -0.7), 684 + sway(2.3, 10)];
+  const kneeR = [300 + sway(2.3, 12, 2.6), 588 + sway(2.3, 6, 3.6)], footR = [288 + sway(2.3, 26, 1.9), 684 + sway(2.3, 10, 2.6)];
   const suit = c.createLinearGradient(90, 0, 400, 0);
   [['0', '#8f9bb5'], ['.35', '#f7f9ff'], ['.65', '#dfe5f2'], ['1', '#6d7896']].forEach(([o, k]) => suit.addColorStop(+o, k));
   const limb = (pts, w) => {
@@ -57,12 +61,12 @@ export function astronaut() {
   };
   const disc = (x, y, r, fill) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); };
   box(128, 250, 224, 236, 44, '#56607d');                         // backpack
-  limb([[176, 310], [92, 372], [54, 262]], 58);                    // arms, one waving
-  limb([[304, 310], [392, 390], [420, 480]], 58);
-  limb([[204, 480], [186, 590], [196, 690]], 70);                  // legs
-  limb([[276, 480], [306, 584], [282, 690]], 70);
-  box(146, 678, 92, 52, 22, '#ffb21e'); box(242, 678, 92, 52, 22, '#ffb21e');
-  disc(54, 250, 36, '#ffb21e'); disc(424, 494, 36, '#ffb21e');
+  limb([[176, 310], armL, handL], 58);                    // arms, one waving
+  limb([[304, 310], armR, handR], 58);
+  limb([[204, 480], kneeL, footL], 70);                  // legs
+  limb([[276, 480], kneeR, footR], 70);
+  box(footL[0] - 48, footL[1] - 10, 92, 52, 22, '#ffb21e'); box(footR[0] - 44, footR[1] - 10, 92, 52, 22, '#ffb21e');
+  disc(...handL, 37, '#ffb21e'); disc(...handR, 37, '#ffb21e');
   c.beginPath(); c.roundRect(152, 262, 176, 242, 58); c.fillStyle = suit; c.fill();
   c.lineWidth = 5; c.strokeStyle = '#29304a'; c.stroke();
   box(186, 356, 108, 74, 14, '#2c3553');                           // chest panel

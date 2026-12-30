@@ -12,7 +12,7 @@
   window.setup = (job) => {
     window.frame = (t) => {
       c.clearRect(0, 0, 1080, 900);
-      drawTitle(c, job.title, t, 180);
+      drawTitle(c, job.title, t, 180, { box: '#c9b0ff', clean: '#e6e6ea' }[job.style] ?? STYLES[job.style].color);
       drawCaptions(c, job.groups, t, { ...STYLES[job.style], y: 660 });
       return strip.toDataURL('image/png').slice(22);
     };

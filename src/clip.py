@@ -2,7 +2,7 @@
 
   clip.py find   <source> <workdir> <length> <count> <smart 0|1>
   clip.py plan   <source> <workdir> <clip number>
-  clip.py render <source> <workdir> <clip number> <overlay dir> <music> <out.mp4>
+  clip.py render <source> <workdir> <clip number> <overlay dir> <music> <motion> <style colour> <out.mp4>
 
 Progress goes to stdout as JSON lines.
 """
@@ -94,7 +94,7 @@ def plan(source, work, n):
     say(planned=n)
 
 
-def soundtrack(source, clip, music, path):
+def soundtrack(source, clip, music, path, cues=()):
     a, b = clip["pieces"][0][0], clip["pieces"][-1][1]
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(source), "-map", "0:a:0",
                           "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"], capture_output=True, check=True).stdout
@@ -115,8 +115,17 @@ def soundtrack(source, clip, music, path):
     total = int(clip["length"] * RATE)
     voice = np.frombuffer(voice, "<f4").reshape(-1, 2)[:total]
     mix = np.pad(voice, ((0, total - len(voice)), (0, 0)))
+    import score
+
+    if cues:
+        fx = np.zeros((2, total))
+        for name, at in cues:
+            if name == "whoosh":
+                score.add(fx, at - 0.2, score.whoosh(0.4), 0.07)
+            else:
+                score.add(fx, at, score.hit(), 0.16)
+        mix += fx.T.astype(mix.dtype)
     if music != "none":
-        import score
 
         scene = [{"start": 0, "end": clip["length"], "energy": 0.55, "sfx": ["hit"], "hits": []}]
         tune, fx = score.compose(clip["length"], scene, music)
@@ -144,13 +153,63 @@ def blend(img, layer, y):
     under[:] = ((strip[:, :, :3] * alpha + under * (255 - alpha) + 127) // 255).astype(np.uint8)
 
 
-def render(source, work, n, overlay, music, out):
+def snap(x):
+    """0 to 1 with a small overshoot, like a fast camera operator."""
+    x = min(1.0, max(0.0, x))
+    return 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2
+
+
+class Camera:
+    """Zoom, shake and blur for every moment, from the rhythm of the speech."""
+
+    PUNCH = {"calm": (0.05, 0, 0), "punchy": (0.14, 0.035, 5), "wild": (0.22, 0.07, 14)}
+
+    def __init__(self, groups, motion):
+        self.punch, self.kick, self.shake = self.PUNCH[motion]
+        self.ease = 0.9 if motion == "calm" else 0.22
+        # Move on new sentences, and inside long ones; never so often that it twitches.
+        self.beats = [groups[0][0]["start"]]
+        for before, g in zip(groups, groups[1:]):
+            since = g[0]["start"] - self.beats[-1]
+            if since > (1.2 if before[-1]["text"][-1] in ".!?" else 3.2):
+                self.beats.append(g[0]["start"])
+        self.hits = [w["start"] for g in groups for w in g if w.get("strong")]
+
+    def at(self, t):
+        i = max(0, int(np.searchsorted(self.beats, t, "right")) - 1)
+        since = max(0.0, t - self.beats[i])
+        level = lambda k: self.punch * (k % 2)
+        moving = snap(since / self.ease) if i else 1.0
+        zoom = 1 + level(i - 1) + (level(i) - level(i - 1)) * moving if i else 1.0
+        zoom += min(0.06, 0.013 * since)
+        blur = abs(level(i) - level(i - 1)) * max(0.0, 1 - since / self.ease) if i else 0.0
+        last = [t - h for h in self.hits if 0 <= t - h < 0.5]
+        jolt = float(np.exp(-last[-1] * 9)) if last else 0.0
+        shift = (self.shake * jolt * np.sin(t * 95), self.shake * jolt * np.cos(t * 78))
+        return max(1.0, zoom + self.kick * jolt), blur, shift
+
+
+def finish_look():
+    """Gentle contrast curve plus darker corners, as lookup tables."""
+    x = np.linspace(0, 1, 256)
+    curve = (255 * (x + 0.10 * np.sin(2 * np.pi * (x - 0.5)) / 2)).clip(0, 255).astype(np.uint8)
+    yy, xx = np.mgrid[-1:1:240j, -1:1:135j]
+    shade = 1 - 0.34 * np.clip(np.hypot(xx * 0.8, yy) - 0.62, 0, 1) ** 1.4
+    shade = cv2.resize((shade * 255).astype(np.uint8), (1080, 1920), interpolation=cv2.INTER_CUBIC)
+    return curve, cv2.merge([shade] * 3)
+
+
+def render(source, work, n, overlay, music, motion, colour, out):
     clip, _ = load(work, n)
     plan_ = json.loads((work / f"plan-{n}.json").read_text(encoding="utf-8"))
     a, b = clip["pieces"][0][0], clip["pieces"][-1][1]
     w, h, vf = reframe.frame_size(source, a)
     sound = work / f"sound-{n}.wav"
-    soundtrack(source, clip, music, sound)
+    camera = Camera(plan_["groups"], motion)
+    cues = [] if motion == "calm" else ([("whoosh", b) for b in camera.beats[1:]] + [("hit", h) for h in camera.hits])
+    soundtrack(source, clip, music, sound, cues)
+    curve, shade = finish_look()
+    paint = tuple(int(colour[i:i + 2], 16) for i in (5, 3, 1))
     total = int(round(clip["length"] * reframe.FPS))
     tmp = out.with_name(out.stem + ".part.mp4")
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "1080x1920", "-r", str(reframe.FPS),
@@ -159,9 +218,8 @@ def render(source, work, n, overlay, music, out):
                             "-color_trc", "bt709", "-c:a", "aac", "-b:a", "192k", "-t", f"{clip['length']}", "-movflags", "+faststart", str(tmp)],
                            stdin=subprocess.PIPE)
     starts = np.cumsum([0] + [y - x for x, y in clip["pieces"]])
-    beats = [g[0]["start"] for i, g in enumerate(plan_["groups"]) if i == 0 or plan_["groups"][i - 1][-1]["text"][-1] in ".!?"]
     stream, index, img = reframe.frames(source, a, b - a + 0.5, (w, h), vf), -1, None
-    shot = 0
+    shot, shown, cut_at = 0, 0, -9.0
     # Keep the title off faces: under the chin, or above the picture.
     title_at = {"fill": 985, "split": 560, "fit": 170}[plan_["shots"][0]["mode"]]
     for k in range(total):
@@ -179,14 +237,22 @@ def render(source, work, n, overlay, music, out):
             raise SystemExit("I cannot read this part of the video.")
         while shot + 1 < len(plan_["shots"]) and index >= plan_["shots"][shot + 1]["from"]:
             shot += 1
-        # Punch in on every second sentence, and creep forward in between.
-        beat = max(0, int(np.searchsorted(beats, t + 0.03, "right")) - 1)
-        zoom = (1.13 if beat % 2 else 1.0) + min(0.05, 0.012 * (t - beats[beat] if beat < len(beats) else 0))
+        zoom, blur, shift = camera.at(t)
         s = plan_["shots"][shot]
-        pic = reframe.compose(img, s, index - s["from"], max(1.0, zoom)).copy()
+        if shot != shown:
+            shown, cut_at = shot, t
+        # A new camera shot lands with a quick push and a soft flash.
+        fresh = 0.0 if motion == "calm" else float(np.exp(-(t - cut_at) * 13))
+        pic = reframe.compose(img, s, index - s["from"], zoom + 0.16 * fresh, shift)
+        pic = reframe.rush(pic, blur * 0.7 + 0.12 * fresh)
+        pic = cv2.multiply(cv2.LUT(pic, curve), shade, scale=1 / 255)
+        if fresh > 0.05:
+            pic = cv2.addWeighted(pic, 1, np.full_like(pic, 255), 0.35 * fresh, 0)
         layer = cv2.imread(str(overlay / f"{k:05}.png"), cv2.IMREAD_UNCHANGED)
         blend(pic, layer[:360], title_at)
         blend(pic, layer[360:], 690 if s["mode"] == "split" else 1105)
+        if motion != "calm":
+            pic[-12:, :max(1, int(1080 * (k + 1) / total))] = paint   # how much is left
         enc.stdin.write(pic.tobytes())
         if k % 15 == 0:
             say(progress=k / total)
@@ -207,4 +273,4 @@ if __name__ == "__main__":
     elif step == "plan":
         plan(source, work, int(rest[0]))
     elif step == "render":
-        render(source, work, int(rest[0]), Path(rest[1]), rest[2], Path(rest[3]))
+        render(source, work, int(rest[0]), Path(rest[1]), rest[2], rest[3], rest[4], Path(rest[5]))

@@ -38,31 +38,45 @@ def cue(at, words, where):
     return found[int(nth or 1) - 1]["start"]
 
 
-def subtitle_groups(words, limit=17, most=4):
-    """Break narration into short on-screen phrases, ending at punctuation."""
-    def pack(clause, limit):
-        lines = [[]]
-        for w in clause:
-            line = lines[-1]
-            if line and (len(line) >= most or len(" ".join(x["text"] for x in line + [w])) > limit):
-                lines.append([])
-            lines[-1].append(w)
-        return lines
+# Words that belong with the next one: a line should not end on them.
+LEANING = set("a an the of to in on at by for from with and or but so if as than that this these those my your his her its our "
+              "their is are was were be i you he she it we they i'm you're it's not no very just because about into after before".replace("'", "").split())
 
+
+def subtitle_groups(words, limit=18, most=4):
+    """Break narration into short on-screen phrases that read naturally."""
     groups, clause = [], []
     for i, w in enumerate(words):
         clause.append(w)
-        if i + 1 == len(words) or re.search(r"[.,!?;:…]$", w["text"]):
-            best = pack(clause, limit)
-            # Tightest width with the same number of lines: no lonely last word.
-            for tighter in range(limit - 1, 3, -1):
-                lines = pack(clause, tighter)
-                if len(lines) > len(best):
-                    break
-                best = lines
-            groups += best
+        pause = words[i + 1]["start"] - w["end"] if i + 1 < len(words) else 9
+        if pause > 0.45 or re.search(r"[.,!?;:…]$", w["text"]):
+            groups += phrases(clause, limit, most)
             clause = []
     return groups
+
+
+def phrases(clause, limit, most):
+    """Cheapest way to split a clause; best[j] covers the first j words."""
+    best = [(0.0, 0)]
+    for j in range(1, len(clause) + 1):
+        options = []
+        for i in range(max(0, j - most), j):
+            size = len(" ".join(w["text"] for w in clause[i:j]))
+            if size > limit and j - i > 1:
+                continue
+            cost = 1 + (max(0, limit - size) / limit) ** 2
+            if j < len(clause) and norm(clause[j - 1]["text"]) in LEANING:
+                cost += 1.2
+            if clause[j - 1]["end"] - clause[i]["start"] < 0.35:   # too quick to read
+                cost += 0.8
+            options.append((best[i][0] + cost, i))
+        best.append(min(options))
+    out, j = [], len(clause)
+    while j:
+        i = best[j][1]
+        out.insert(0, clause[i:j])
+        j = i
+    return out
 
 
 def stamp(s):

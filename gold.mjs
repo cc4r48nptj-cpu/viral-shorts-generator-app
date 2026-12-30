@@ -14,7 +14,8 @@ const HELP = `Gold Shorts
 
 Long video to shorts, without the app
   node gold.mjs clip <video.mp4> --length 45 --count 5
-      --style gold|pop|box|clean  --music none|dark|epic|bright  --smart
+      --style gold|pop|box|neon|karaoke|clean  --motion calm|punchy|wild
+      --music none|dark|epic|bright  --smart
 
 Animated shorts from a script
   node gold.mjs make <script.json>        render the finished MP4
@@ -113,7 +114,7 @@ async function clip(source, o) {
   if (!source || !existsSync(source)) die('Which video? e.g. clip podcast.mp4 --length 45');
   const work = join(ROOT, '.cache/jobs', basename(source).replace(/[^\w.-]/g, '_') + '-' + statSync(source).size), out = join(ROOT, 'out', basename(source).replace(/\.[^.]+$/, ''));
   let last = '';
-  const clips = await makeShorts({ source: resolve(source), work, out, length, count, style: o.style, music: o.music, smart: o.smart }, (s) => {
+  const clips = await makeShorts({ source: resolve(source), work, out, length, count, style: o.style, music: o.music, motion: o.motion, smart: o.smart }, (s) => {
     if (s.note && !s.stage) console.log(`! ${s.note}`);
     if (s.stage && s.stage !== last) console.log(`● ${(last = s.stage)}`);
   });
@@ -129,7 +130,7 @@ function create(name) {
 }
 
 const { values, positionals: [command, script, ...rest] } = parseArgs({
-  allowPositionals: true, options: { draft: { type: 'boolean' }, fps: { type: 'string' }, workers: { type: 'string' }, length: { type: 'string' }, count: { type: 'string' }, style: { type: 'string' }, music: { type: 'string' }, smart: { type: 'boolean' } },
+  allowPositionals: true, options: { draft: { type: 'boolean' }, fps: { type: 'string' }, workers: { type: 'string' }, length: { type: 'string' }, count: { type: 'string' }, style: { type: 'string' }, music: { type: 'string' }, motion: { type: 'string' }, smart: { type: 'boolean' } },
 });
 try {
   if (command === 'make') await make(script, values);

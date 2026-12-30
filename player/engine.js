@@ -1,5 +1,5 @@
 import { GL } from './shaders.js';
-import { drawCaptions } from './captions.js';
+import { STYLES, drawCaptions } from './captions.js';
 import { VISUALS } from './visuals.js';
 import { W, H, TAU, clamp, lerp, ramp, outExpo, rand, alpha, canvas, label } from './kit.js';
 
@@ -75,10 +75,15 @@ export async function createPlayer(target, data, { scale = 1, quality = 0.7 } = 
     for (const co of scene.callouts) if (t >= co.at) jolt = Math.max(jolt, 0.8 * Math.exp(-(t - co.at) * 8));
     const zoom = 1 + 0.03 * jolt + 0.22 * enter + 0.3 * leave, blur = 0.2 * enter + 0.3 * leave;
     out.setTransform(target.width / W, 0, 0, target.height / H, 0, 0); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over';
-    const layers = blur > 0.008 ? 7 : 1;
+    // Cuts alternate between a rush, a whip pan and a roll.
+    const kind = leave > 0 ? (n + 1) % 3 : n % 3, push = leave > 0 ? -leave : enter, layers = blur > 0.008 ? 8 : 1;
     for (let i = 0; i < layers; i++) {
-      const z = zoom + (blur * i) / layers, dx = 24 * jolt * Math.sin(T * 71), dy = 24 * jolt * Math.cos(T * 83);
-      out.globalAlpha = 1 / (i + 1); out.drawImage(stage, W / 2 - (W * z) / 2 + dx, H / 2 - (H * z) / 2 + dy, W * z, H * z);
+      const f = layers > 1 ? i / (layers - 1) : 0, dx = 24 * jolt * Math.sin(T * 71), dy = 24 * jolt * Math.cos(T * 83);
+      const z = kind === 0 ? zoom + blur * f : zoom + 0.45 * Math.abs(push);
+      out.save(); out.globalAlpha = 1 / (i + 1); out.translate(W / 2 + dx, H / 2 + dy);
+      if (kind === 1) out.translate(push * W * (0.12 + 0.16 * f), 0);
+      if (kind === 2) out.rotate(push * (0.12 + 0.16 * f));
+      out.scale(z, z); out.drawImage(stage, -W / 2, -H / 2, W, H); out.restore();
     }
     out.globalAlpha = 1;
 
@@ -87,7 +92,7 @@ export async function createPlayer(target, data, { scale = 1, quality = 0.7 } = 
     const shade = c.createRadialGradient(W / 2, H / 2, 620, W / 2, H / 2, 1220);
     shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.62)'); c.fillStyle = shade; c.fillRect(0, 0, W, H);
     if (enter > 0.02) { c.fillStyle = `rgba(255,240,215,${0.5 * enter * enter})`; c.fillRect(0, 0, W, H); }
-    callouts(s); drawCaptions(c, scene.groups, t, { color: pal.gold, y: 1375 }); hud(T);
+    callouts(s); drawCaptions(c, scene.groups, t, { ...STYLES.gold, color: pal.gold, y: 1375 }); hud(T);
     c.fillStyle = c.createPattern(grain[Math.floor(T * 24) % 4], 'repeat'); c.globalCompositeOperation = 'overlay'; c.fillRect(0, 0, W, H);
     c.globalCompositeOperation = 'source-over';
     out.setTransform(1, 0, 0, 1, 0, 0); out.drawImage(stage, 0, 0);
