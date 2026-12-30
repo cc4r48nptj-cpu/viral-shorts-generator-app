@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Shorts</title>
+<style>
+  @font-face { font-family: Anton; src: url(/player/fonts/anton.woff2); }
+  @font-face { font-family: Montserrat; font-weight: 900; src: url(/player/fonts/montserrat-900.woff2); }
+  :root { --bg: #111014; --panel: #1b1a20; --line: #34323c; --text: #f3f1ea; --dim: #a5a1ad; --gold: #ffb52e; --bad: #ff7b6b; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font: 400 30px/1 Anton, sans-serif; letter-spacing: .02em; margin: 0 0 28px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .setup { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .setup { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border-radius: 16px; padding: 22px; }
+  #drop { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; min-height: 220px; border: 2px dashed var(--line); cursor: pointer; }
+  #drop.over, #drop:hover { border-color: var(--gold); }
+  #drop:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #drop strong { font-size: 20px; overflow-wrap: anywhere; }
+  #drop input { position: absolute; opacity: 0; pointer-events: none; }
+  .dim { color: var(--dim); font-size: 14px; margin: 0; }
+  .length { display: flex; align-items: baseline; gap: 10px; }
+  .length input { width: 3.2ch; font: 400 84px/1 Anton, sans-serif; color: var(--gold); background: none; border: 0; border-bottom: 3px solid var(--line); padding: 0; box-sizing: content-box; appearance: textfield; -moz-appearance: textfield; }
+  .length input::-webkit-inner-spin-button { appearance: none; }
+  input[type=range] { width: 100%; accent-color: var(--gold); margin: 18px 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; }
+  .chip[aria-pressed=true] { border-color: var(--gold); color: var(--gold); }
+  .look { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 480px) { .look { grid-template-columns: 1fr 1fr; } }
+  .look button { background: #2c2a33; border: 2px solid transparent; border-radius: 12px; padding: 20px 6px 12px; }
+  .look button[aria-pressed=true] { border-color: var(--gold); }
+  .look b { display: block; font: 900 17px/1.5 Montserrat, sans-serif; margin-bottom: 8px; }
+  .look small { color: var(--dim); }
+  .options { grid-column: 1 / -1; display: grid; gap: 22px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+  label.check { display: flex; gap: 12px; align-items: flex-start; }
+  label.check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gold); flex: none; }
+  .go { background: var(--gold); color: #1a1204; border: 0; border-radius: 12px; font-weight: 700; font-size: 18px; padding: 14px 28px; justify-self: start; }
+  .go:disabled { background: #3a3842; color: var(--dim); cursor: default; }
+  #status { margin-top: 28px; }
+  .bar { height: 8px; background: var(--line); border-radius: 9px; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .4s; }
+  .error { color: var(--bad); }
+  #clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px 20px; margin-top: 28px; }
+  .clip video, .wait { width: 100%; aspect-ratio: 9/16; border-radius: 14px; background: #000; display: block; }
+  .wait { display: grid; place-items: center; background: var(--panel); color: var(--dim); font: 400 40px Anton, sans-serif; }
+  .clip textarea { width: 100%; font: inherit; font-weight: 600; color: inherit; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; margin: 10px 0 4px -8px; resize: none; field-sizing: content; }
+  .clip textarea:hover, .clip textarea:focus { border-color: var(--line); background: var(--panel); }
+  .clip .row { margin-top: 12px; align-items: center; }
+  .clip a { color: var(--gold); font-weight: 600; text-decoration: none; border: 1px solid var(--gold); border-radius: 10px; padding: 7px 14px; }
+  .clip .save { background: none; border: 0; color: var(--text); text-decoration: underline; padding: 7px; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gold Shorts</h1>
+  <form class="setup" id="form">
+    <label class="panel" id="drop">
+      <input type="file" id="file" accept="video/*,.mkv">
+      <strong id="name">Drop your long video here</strong>
+      <span class="dim" id="hint">or click to choose a file. It stays on your computer.</span>
+    </label>
+    <div class="panel">
+      <h2 id="len-label">Length of each short</h2>
+      <div class="length"><input id="length" type="number" min="10" max="180" step="1" value="30" aria-labelledby="len-label"><span>seconds</span></div>
+      <input id="slider" type="range" min="10" max="180" value="30" aria-labelledby="len-label">
+      <div class="row" id="presets"></div>
+    </div>
+    <div class="panel options">
+      <div><h2>Subtitles</h2><div class="look" id="style"></div></div>
+      <div class="pair">
+        <div><h2>How many shorts</h2><div class="row" id="count"></div></div>
+        <div><h2>Background music</h2><div class="row" id="music"></div></div>
+      </div>
+      <label class="check"><input type="checkbox" id="smart"><span>Let Claude choose the moments<br><span class="dim">Reads the whole transcript for better picks and titles. Sends the transcript (not the video) to Anthropic and uses your own API credit.</span></span></label>
+      <button class="go" id="go" disabled>Make shorts</button>
+    </div>
+  </form>
+  <section id="status" aria-live="polite" hidden><span id="stage"></span><div class="bar"><i id="fill"></i></div></section>
+  <p id="note" class="dim" style="margin-top:20px" hidden></p>
+  <p id="error" class="error" role="alert" hidden></p>
+  <section id="clips" aria-label="Your shorts"></section>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const pick = { style: 'gold', music: 'none', count: 3 };
+let video = null, uploading = false, working = false;
+
+const LOOKS = { gold: ['Gold', '#ffb52e'], pop: ['Pop', '#3dff7c'], box: ['Box', '#fff', '#7a3cff'], clean: ['Clean', '#fff'] };
+function choices(id, options, draw) {
+  for (const value of options) {
+    const b = draw(value);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', pick[id] === value);
+    b.onclick = () => { pick[id] = value; for (const x of $(id).children) x.setAttribute('aria-pressed', x === b); };
+    $(id).append(b);
+  }
+}
+choices('style', Object.keys(LOOKS), (v) => {
+  const [name, color, back] = LOOKS[v], word = el('span', { textContent: v === 'clean' ? 'this' : 'THIS' });
+  Object.assign(word.style, { color, ...(back && { background: back, borderRadius: '5px', padding: '1px 6px' }) });
+  return el('button', {}, el('b', {}, v === 'clean' ? 'Like ' : 'LIKE ', word), el('small', { textContent: name }));
+});
+choices('count', [1, 3, 5, 10], (v) => el('button', { className: 'chip', textContent: v }));
+choices('music', ['none', 'dark', 'epic', 'bright'], (v) => el('button', { className: 'chip', textContent: v[0].toUpperCase() + v.slice(1) }));
+
+function setLength(v, from) {
+  if (from !== 'length') $('length').value = v;
+  $('slider').value = v;
+  for (const b of $('presets').children) b.setAttribute('aria-pressed', +b.dataset.v === +v);
+}
+for (const v of [15, 30, 45, 60, 90]) {
+  const b = el('button', { type: 'button', className: 'chip', textContent: `${v}s`, onclick: () => setLength(v) });
+  b.dataset.v = v; $('presets').append(b);
+}
+setLength(30);
+$('slider').oninput = (e) => setLength(e.target.value);
+$('length').oninput = (e) => setLength(e.target.value, 'length');
+
+const show = (id, text) => { $(id).hidden = !text; $(id).textContent = text ?? ''; };
+function progress(stage, p) { $('status').hidden = !stage; $('stage').textContent = stage ? `${stage}, ${Math.round(p * 100)}%` : ''; $('fill').style.width = `${p * 100}%`; }
+const ready = () => { $('go').disabled = !video || uploading || working; $('file').disabled = working || uploading; };
+
+function upload(file) {
+  if (!file || uploading || working) return;
+  video = null; uploading = true; ready(); show('error'); show('note'); $('clips').replaceChildren(); drawn = '';
+  $('name').textContent = file.name; $('hint').textContent = `${(file.size / 1e6).toFixed(0)} MB`;
+  const x = new XMLHttpRequest();
+  x.open('POST', '/api/upload'); x.setRequestHeader('X-Name', encodeURIComponent(file.name)); x.responseType = 'json';
+  x.upload.onprogress = (e) => progress('Adding the video', e.loaded / e.total);
+  x.onloadend = () => {
+    uploading = false; progress();
+    if (x.status === 200) { video = x.response.id; $('hint').textContent += '. Ready.'; }
+    else { show('error', x.response?.error ?? 'The video could not be added. Is the app still running?'); $('name').textContent = 'Drop your long video here'; $('hint').textContent = 'or click to choose a file. It stays on your computer.'; }
+    ready();
+  };
+  x.send(file);
+}
+$('file').onchange = (e) => { upload(e.target.files[0]); e.target.value = ''; };
+for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, (e) => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); if (t === 'drop') upload(e.dataTransfer.files[0]); });
+
+async function send(url, data) {
+  const r = await fetch(url, data && { method: 'POST', body: JSON.stringify(data) }).catch(() => { throw new Error('The app stopped. Start it again with: npm start'); });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+
+let drawn = '';
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function draw(job) {
+  // Rebuild cards only when a video appears, so playback is never interrupted.
+  const key = JSON.stringify(job.clips?.map((c) => [c.title, c.url]) ?? []) + job.state;
+  if (key !== drawn) {
+    drawn = key;
+    $('clips').replaceChildren(...(job.clips ?? []).map((c, n) => {
+      const card = el('article', { className: 'clip' }), title = el('textarea', { value: c.title, rows: 1, maxLength: 120, ariaLabel: `Title of short ${n + 1}`, disabled: job.state !== 'done' });
+      const save = el('button', { type: 'button', className: 'save', textContent: 'Update title', hidden: true });
+      title.oninput = () => { save.hidden = title.value.trim() === c.title; };
+      title.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!save.hidden) save.click(); } };
+      save.onclick = () => run(() => send(`/api/retitle/${job.id}/${n}`, { title: title.value }));
+      card.append(c.url ? el('video', { src: c.url, controls: true, playsInline: true, preload: 'metadata' }) : el('div', { className: 'wait' }), title,
+        el('p', { className: 'dim', textContent: `Hook score ${c.score}. From ${clock(c.at)}. ${c.why.join(', ')}` }));
+      if (c.url) card.append(el('div', { className: 'row' }, el('a', { href: `${c.url}&save`, textContent: 'Download' }), save));
+      return card;
+    }));
+  }
+  [...$('clips').children].forEach((card, n) => { const w = card.querySelector('.wait'); if (w) w.textContent = `${Math.round(job.clips[n].progress * 100)}%`; });
+}
+
+async function run(start) {
+  working = true; ready(); show('error');
+  try {
+    let job = await start();
+    for (;;) {
+      draw(job); show('note', job.note); progress(job.state === 'working' ? job.stage : null, job.progress ?? 0);
+      if (job.state !== 'working') break;
+      await new Promise((r) => setTimeout(r, 700));
+      job = await send(`/api/job/${job.id}`);
+    }
+    if (job.error) show('error', job.error);
+  } catch (e) { show('error', e.message); progress(); }
+  working = false; ready();
+}
+$('form').onsubmit = (e) => { e.preventDefault(); if (video && !working) run(() => send(`/api/make/${video}`, { ...pick, length: +$('length').value, smart: $('smart').checked })); };
+</script>
+</body>
+</html>

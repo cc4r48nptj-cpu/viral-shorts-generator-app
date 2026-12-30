@@ -1,0 +1,19 @@
+{
+  "name": "viral-shorts-generator-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn long videos into captioned vertical shorts of the exact length you choose",
+  "type": "module",
+  "bin": {
+    "gold": "gold.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  },
+  "scripts": {
+    "start": "node app/server.mjs"
+  }
+}

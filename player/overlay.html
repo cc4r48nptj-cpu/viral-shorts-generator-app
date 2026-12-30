@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Montserrat; font-weight: 900; src: url(fonts/montserrat-900.woff2); }
+</style>
+<canvas id="strip" width="1080" height="900"></canvas>
+<script type="module">
+  // A transparent strip: title in the top 360 px, captions in the lower 540 px.
+  import { drawCaptions, drawTitle, STYLES } from './captions.js';
+  await document.fonts.load('900 80px Montserrat');
+  const strip = document.getElementById('strip'), c = strip.getContext('2d');
+  window.setup = (job) => {
+    window.frame = (t) => {
+      c.clearRect(0, 0, 1080, 900);
+      drawTitle(c, job.title, t, 180);
+      drawCaptions(c, job.groups, t, { ...STYLES[job.style], y: 660 });
+      return strip.toDataURL('image/png').slice(22);
+    };
+  };
+</script>

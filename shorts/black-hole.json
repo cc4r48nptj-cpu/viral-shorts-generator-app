@@ -1,0 +1,80 @@
+{
+  "title": "Your final minute inside a black hole",
+  "duration": 60,
+  "voice": "am_michael",
+  "music": "dark",
+  "hud": "countdown",
+  "palette": { "gold": "#ffb52e", "hot": "#ff5a1f", "cool": "#5aa9ff" },
+  "scenes": [
+    {
+      "visual": "blackhole",
+      "say": "This is your *final* *minute.* You're falling into the giant black hole at the center of our galaxy.",
+      "params": { "from": 30, "to": 13, "tilt": 0.16, "roll": 0.35, "astronaut": true },
+      "sfx": ["boom"], "energy": 0.5
+    },
+    {
+      "visual": "well",
+      "say": "It weighs as much as four *million* suns, packed into a space smaller than Mercury's orbit.",
+      "params": { "count": 4000000, "label": "SUNS" },
+      "cues": { "count": "four" }, "energy": 0.75
+    },
+    {
+      "visual": "blackhole",
+      "say": "Its gravity is so strong that *light* itself bends. The whole sky warps into a *ring.*",
+      "params": { "from": 26, "to": 15, "tilt": 0.05, "disk": 0, "sky": 2.2, "source": 1.3, "roll": -0.2 },
+      "cues": { "ring": "bends" },
+      "energy": 0.6
+    },
+    {
+      "visual": "clocks",
+      "say": "To friends watching from far away, your clock *slows.* You turn *red,* fade, and seem to *freeze.*",
+      "params": { "a": "THEIR CLOCK", "b": "YOUR CLOCK" },
+      "cues": { "slow": "slows", "red": "red", "freeze": "freeze" },
+      "sfx": ["ticks"], "energy": 0.45
+    },
+    {
+      "visual": "blackhole",
+      "say": "But for you? *Nothing.* You cross the event horizon, and don't feel a thing.",
+      "params": { "from": 15, "to": 4.6, "tilt": 0.2, "roll": 0.5 },
+      "callouts": [{ "text": "EVENT HORIZON", "at": "event" }],
+      "sfx": ["riser"], "energy": 0.7
+    },
+    {
+      "visual": "tunnel",
+      "say": "Now there's no way back. In here, the center isn't a *place.* It's your *future.*",
+      "params": { "astronaut": true, "arrows": true },
+      "palette": { "gold": "#8fd3ff", "hot": "#6a35ff", "cool": "#1f6bff" },
+      "callouts": [{ "text": "NO WAY BACK", "at": "no", "until": "center" }],
+      "sfx": ["boom"], "energy": 0.9
+    },
+    {
+      "visual": "counter",
+      "say": "Fight it with any engine you like. You still get about *sixty-six* seconds, at *most.*",
+      "params": { "from": 999, "to": 66, "label": "SECONDS, MAX" },
+      "cues": { "count": "sixtysix" },
+      "palette": { "gold": "#ff6a4d", "hot": "#e0102f", "cool": "#5a1040" },
+      "sfx": ["ticks"], "energy": 0.95
+    },
+    {
+      "visual": "stretch",
+      "say": "Then gravity grabs your feet harder than your head. You *stretch,* thinner and thinner, into a stream of *atoms.* It's called *spaghettification.*",
+      "palette": { "gold": "#5ff0e0", "hot": "#1677c9", "cool": "#2436b8" },
+      "cues": { "stretch": "stretch", "dissolve": "stream" },
+      "sfx": ["hit", "riser"], "energy": 1.0
+    },
+    {
+      "visual": "particles",
+      "say": "And at the center? Our math *breaks.* *Nobody* knows what's there.",
+      "params": { "text": "?" },
+      "cues": { "form": "breaks" },
+      "sfx": ["boom"], "energy": 0.15
+    },
+    {
+      "visual": "blackhole",
+      "say": "So... would you *jump?*",
+      "params": { "from": 9, "to": 30, "tilt": 0.16, "roll": 0.35 },
+      "callouts": [{ "text": "WOULD YOU JUMP?", "at": "would" }],
+      "sfx": ["boom"], "energy": 0.4, "pause": 0.9
+    }
+  ]
+}

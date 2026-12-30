@@ -1,0 +1,36 @@
+{
+  "title": "You are never standing still",
+  "voice": "af_heart",
+  "music": "epic",
+  "scenes": [
+    {
+      "visual": "planet",
+      "say": "You think you're sitting *still.* You're not even close.",
+      "params": { "ocean": 0.5, "clouds": 1 },
+      "sfx": ["boom"], "energy": 0.4
+    },
+    {
+      "visual": "counter",
+      "say": "Earth is racing around the Sun at a *hundred* and seven thousand kilometers per hour.",
+      "params": { "from": 0, "to": 107000, "label": "KM / HOUR" },
+      "cues": { "count": "thousand" }, "energy": 0.8
+    },
+    {
+      "visual": "bars",
+      "say": "A rifle bullet does about three thousand. *You* are over thirty times faster.",
+      "params": { "items": [
+        { "label": "JET", "value": 900 },
+        { "label": "BULLET", "value": 3000 },
+        { "label": "YOU", "value": 107000 }
+      ] },
+      "energy": 0.9
+    },
+    {
+      "visual": "particles",
+      "say": "So hold on *tight.*",
+      "params": { "text": "GO" },
+      "cues": { "form": "on" },
+      "sfx": ["boom"], "energy": 0.6, "pause": 1
+    }
+  ]
+}

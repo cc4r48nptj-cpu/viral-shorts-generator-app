@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Gold Shorts preview</title>
+<style>
+  @font-face { font-family: Anton; src: url(fonts/anton.woff2); }
+  @font-face { font-family: Montserrat; font-weight: 900; src: url(fonts/montserrat-900.woff2); }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #08090f; color: #fff; font: 15px system-ui; }
+  canvas { height: calc(100vh - 90px); border-radius: 14px; }
+  audio { width: min(520px, 90vw); }
+</style>
+<canvas id="screen"></canvas>
+<audio id="sound" controls></audio>
+<script type="module">
+  import { createPlayer } from './engine.js';
+  const q = new URLSearchParams(location.search), dir = `/${q.get('dir')}/`;
+  const data = await (await fetch(dir + 'timeline.json')).json(), screen = document.getElementById('screen');
+  const sound = document.getElementById('sound');
+  try {
+    window.player = await createPlayer(screen, data, { scale: +(q.get('scale') ?? 0.5), quality: +(q.get('quality') ?? (q.has('render') ? 0.7 : 0.5)) });
+    // Called by the renderer: draw one frame, return it as base64 JPEG.
+    window.frame = (t) => { window.player.render(t); return screen.toDataURL('image/jpeg', 0.94).slice(23); };
+    if (!q.has('render')) {
+      sound.src = dir + 'mix.wav';
+      const loop = () => { window.player.render(sound.currentTime); requestAnimationFrame(loop); };
+      loop();
+    }
+  } catch (e) { window.failed = e.message; document.body.append(e.message); }
+</script>
+</html>
