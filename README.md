@@ -10,7 +10,7 @@ Drop in a long video, set the length, and get vertical shorts with animated subt
 
 ## Use it on the web
 
-[Open in GitHub Codespaces](https://codespaces.new/cc4r48nptj-cpu/viral-shorts-generator-app). Sign in to GitHub, press **Create codespace**, and wait for setup the first time. The app then opens in a new tab. If it does not, open the **Ports** tab and click the address next to *Gold Shorts app*.
+[Open in GitHub Codespaces](https://codespaces.new/cc4r48nptj-cpu/viral-shorts-generator-app). Sign in to GitHub, press **Create codespace**, and wait for setup the first time. The app then opens in a new tab. If it does not, type `app/start.sh` in the terminal and tap the link it prints.
 
 - Next time, open it from [github.com/codespaces](https://github.com/codespaces) instead of creating a new one.
 - Codespaces has a free monthly allowance, then costs money. Stop the codespace when you finish. See [GitHub's billing page](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
